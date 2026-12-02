@@ -1,0 +1,371 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Prompt", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: #070b1a;
+    color: #ffffff;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   LIQUID GLASS MATERIAL SYSTEM (visionOS / iOS-inspired)
+   ========================================================================== */
+
+.liquid-glass {
+  --mouse-x: 50%;
+  --mouse-y: 0%;
+  --sheen-opacity: 0;
+  position: relative;
+  border-radius: 26px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.05) 42%,
+      rgba(12, 18, 34, 0.28) 100%
+    );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.42),
+    inset 1px 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.24),
+    0 24px 48px -18px rgba(0, 0, 0, 0.48),
+    0 4px 14px -4px rgba(0, 0, 0, 0.25);
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms ease;
+  isolation: isolate;
+}
+
+/* Sharp 1px Specular Rim Border: brighter top-left, fading toward bottom-right */
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.24) 28%,
+    rgba(255, 255, 255, 0.06) 65%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Liquid Specular Mouse-Tracking Surface Sheen */
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--mouse-x) var(--mouse-y),
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(255, 255, 255, 0.05) 36%,
+    transparent 70%
+  );
+  opacity: var(--sheen-opacity);
+  transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Dynamic Specular Edge Refraction Layer (follows cursor along the 1px rim) */
+.liquid-glass-rim-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: radial-gradient(
+    280px circle at var(--mouse-x) var(--mouse-y),
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.25) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--sheen-opacity);
+  transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.liquid-glass-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.52),
+    inset 1px 0 1px rgba(255, 255, 255, 0.24),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.26),
+    0 28px 56px -16px rgba(0, 0, 0, 0.54),
+    0 8px 20px -6px rgba(0, 0, 0, 0.3);
+}
+
+/* Compact Glass Surface for Inputs / Segmented Controls / Dropdowns */
+.liquid-glass-control {
+  position: relative;
+  background: rgba(12, 18, 34, 0.36);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 12px 32px -12px rgba(0, 0, 0, 0.45);
+}
+
+.liquid-glass-dropdown {
+  background: rgba(10, 16, 32, 0.78);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 28px 60px -12px rgba(0, 0, 0, 0.65);
+}
+
+/* ==========================================================================
+   DYNAMIC AMBIENT LIQUID ORBS & WEATHER ATMOSPHERE ANIMATIONS (GPU-only)
+   ========================================================================== */
+
+@keyframes orb-drift-1 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(6vw, 4vh, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-4vw, 7vh, 0) scale(0.95);
+  }
+}
+
+@keyframes orb-drift-2 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(-7vw, -5vh, 0) scale(1.1);
+  }
+  66% {
+    transform: translate3d(5vw, -3vh, 0) scale(0.94);
+  }
+}
+
+@keyframes orb-drift-3 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-5vw, 5vh, 0) scale(1.06);
+  }
+}
+
+.animate-orb-1 {
+  animation: orb-drift-1 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-orb-2 {
+  animation: orb-drift-2 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-orb-3 {
+  animation: orb-drift-3 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes rain-fall {
+  0% {
+    transform: translate3d(0, -15vh, 0) rotate(12deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-12vw, 115vh, 0) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+.animate-rain-streak {
+  animation: rain-fall linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes snow-drift {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(8vw, 110vh, 0);
+    opacity: 0;
+  }
+}
+
+.animate-snow-flake {
+  animation: snow-drift linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes star-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+}
+
+.animate-star-twinkle {
+  animation: star-twinkle ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Custom Weather SVG Micro-Animations */
+@keyframes sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cloud-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(3px, -2px, 0);
+  }
+}
+
+@keyframes drop-fall {
+  0% {
+    transform: translate3d(0, -3px, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-2px, 8px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes bolt-pulse {
+  0%, 82%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  88% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  94% {
+    opacity: 0.45;
+  }
+}
+
+.svg-sun-spin {
+  transform-origin: center;
+  animation: sun-spin 26s linear infinite;
+}
+
+.svg-cloud-float {
+  animation: cloud-float 5.5s ease-in-out infinite;
+}
+
+.svg-drop-fall {
+  animation: drop-fall 1.6s ease-in infinite;
+}
+
+.svg-bolt-pulse {
+  transform-origin: center;
+  animation: bolt-pulse 3.4s ease-in-out infinite;
+}
+
+/* Sleek Thin Scrollbar for Hourly Strip */
+.glass-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.glass-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.glass-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.glass-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+}
+
+.glass-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  .animate-orb-1,
+  .animate-orb-2,
+  .animate-orb-3,
+  .animate-rain-streak,
+  .animate-snow-flake,
+  .animate-star-twinkle,
+  .svg-sun-spin,
+  .svg-cloud-float,
+  .svg-drop-fall,
+  .svg-bolt-pulse {
+    animation: none !important;
+  }
+}

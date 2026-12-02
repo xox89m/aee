@@ -1,0 +1,6 @@
+{
+  "name": "Aether Weather",
+  "description": "Real-time atmospheric weather dashboard crafted with visionOS-inspired Liquid Glass surfaces, specular light refraction, and dynamic weather-reactive ambient backdrops.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
