@@ -1,12 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
-import type { CityLocation, TemperatureUnit } from '../types/weather';
+import type { AppLanguage, CityLocation, TemperatureUnit } from '../types/weather';
 import { searchCities } from '../services/openMeteo';
-import { PRESET_CITIES } from '../utils/weather';
+import { PRESET_CITIES, matchLocalDirectoryCities } from '../utils/weather';
+import {
+  getCityAdminLabel,
+  getCityCountryLabel,
+  getCityDisplayName,
+  getUiStrings,
+} from '../utils/i18n';
 
 interface TopBarProps {
   unit: TemperatureUnit;
   onUnitChange: (unit: TemperatureUnit) => void;
+  language: AppLanguage;
+  onLanguageChange: (language: AppLanguage) => void;
   onSelectCity: (city: CityLocation) => void;
   onLocateMe: () => void;
   isLocating: boolean;
@@ -16,11 +24,14 @@ interface TopBarProps {
 export function TopBar({
   unit,
   onUnitChange,
+  language,
+  onLanguageChange,
   onSelectCity,
   onLocateMe,
   isLocating,
   currentCityId,
 }: TopBarProps) {
+  const t = getUiStrings(language);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -42,7 +53,7 @@ export function TopBar({
     return () => document.removeEventListener('pointerdown', handleOutside);
   }, []);
 
-  // Live debounced geocoding search
+  // Live debounced bilingual geocoding search with instant local directory matches
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
@@ -53,36 +64,34 @@ export function TopBar({
       return;
     }
 
+    const instantMatches = matchLocalDirectoryCities(trimmed);
+    setResults(instantMatches);
+    setHighlightedIndex(instantMatches.length > 0 ? 0 : -1);
+
     const controller = new AbortController();
     setIsSearching(true);
     setSearchError(null);
 
     const timer = window.setTimeout(async () => {
       try {
-        const matches = await searchCities(trimmed, controller.signal);
+        const matches = await searchCities(trimmed, language, controller.signal);
         setResults(matches);
         setHighlightedIndex(matches.length > 0 ? 0 : -1);
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          // Graceful local fallback filter for preset cities when offline
-          const localMatches = PRESET_CITIES.filter(
-            (c) =>
-              c.name.toLowerCase().includes(trimmed.toLowerCase()) ||
-              c.country.toLowerCase().includes(trimmed.toLowerCase()),
-          );
-          setResults(localMatches);
-          setSearchError(localMatches.length === 0 ? 'Unable to reach city search right now.' : null);
+          setResults(instantMatches);
+          setSearchError(instantMatches.length === 0 ? t.searchError : null);
         }
       } finally {
         setIsSearching(false);
       }
-    }, 240);
+    }, 220);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, language, t.searchError]);
 
   const displayedList = query.trim().length < 2 ? PRESET_CITIES : results;
 
@@ -121,7 +130,7 @@ export function TopBar({
   };
 
   return (
-    <header className="relative z-40 mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 pt-5 pb-2 sm:flex-nowrap sm:gap-6 sm:px-6 lg:px-8">
+    <header className="relative z-40 mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-2 sm:flex-nowrap sm:gap-5 sm:px-6 lg:px-8">
       {/* Zone 1: Clean single-line brand wordmark */}
       <a
         href="#top"
@@ -147,10 +156,10 @@ export function TopBar({
         <span>Aether</span>
       </a>
 
-      {/* Zone 2: Glassmorphic live autocomplete search bar */}
+      {/* Zone 2: Glassmorphic live autocomplete search bar (Thai & English) */}
       <div ref={containerRef} className="relative order-3 w-full sm:order-2 sm:max-w-md lg:max-w-lg">
         <label htmlFor="city-search-input" className="sr-only">
-          Search for a city
+          {t.searchLabel}
         </label>
         <div className="liquid-glass-control flex h-11 items-center rounded-full px-3.5 transition-all focus-within:border-white/45 focus-within:bg-slate-950/50">
           <Search className="mr-2.5 h-4 w-4 shrink-0 text-white/65" aria-hidden="true" />
@@ -165,7 +174,7 @@ export function TopBar({
               setIsOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search city or region..."
+            placeholder={t.searchPlaceholder}
             autoComplete="off"
             role="combobox"
             aria-expanded={isOpen}
@@ -186,7 +195,7 @@ export function TopBar({
                 setResults([]);
                 inputRef.current?.focus();
               }}
-              aria-label="Clear search"
+              aria-label={t.clearSearch}
               className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/65 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white/70"
             >
               <X className="h-3.5 w-3.5" />
@@ -199,8 +208,8 @@ export function TopBar({
             type="button"
             onClick={onLocateMe}
             disabled={isLocating}
-            aria-label="Use my current location"
-            title="Use my current location"
+            aria-label={t.useMyLocation}
+            title={t.useMyLocation}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-white/70"
           >
             {isLocating ? (
@@ -216,11 +225,11 @@ export function TopBar({
           <div
             id="city-search-listbox"
             role="listbox"
-            aria-label="City suggestions"
+            aria-label={t.searchResults}
             className="liquid-glass-dropdown absolute top-13 right-0 left-0 z-50 overflow-hidden rounded-2xl p-1.5"
           >
             <div className="px-3 pt-1.5 pb-1 text-xs font-medium text-white/55">
-              {query.trim().length < 2 ? 'Featured destinations' : 'Search results'}
+              {query.trim().length < 2 ? t.featuredDestinations : t.searchResults}
             </div>
 
             {searchError && (
@@ -228,7 +237,7 @@ export function TopBar({
             )}
 
             {isSearching && displayedList.length === 0 && (
-              <div className="space-y-1.5 p-2" aria-busy="true" aria-label="Searching cities">
+              <div className="space-y-1.5 p-2" aria-busy="true" aria-label={t.searchResults}>
                 {[0, 1, 2].map((n) => (
                   <div
                     key={n}
@@ -240,14 +249,18 @@ export function TopBar({
 
             {!searchError && !isSearching && displayedList.length === 0 && (
               <p className="px-3 py-3 text-sm text-white/65">
-                No matching cities found for &ldquo;{query.trim()}&rdquo;.
+                {t.noSearchResults(query.trim())}
               </p>
             )}
 
-            <ul className="max-h-68 overflow-y-auto">
+            <ul className="max-h-72 overflow-y-auto">
               {displayedList.map((city, idx) => {
                 const isHighlighted = idx === highlightedIndex;
                 const isCurrent = city.id === currentCityId;
+                const displayName = getCityDisplayName(city, language);
+                const adminLabel = getCityAdminLabel(city, language);
+                const countryLabel = getCityCountryLabel(city, language);
+
                 return (
                   <li key={city.id} role="option" aria-selected={isHighlighted}>
                     <button
@@ -261,14 +274,14 @@ export function TopBar({
                       <span className="flex min-w-0 items-center gap-2.5">
                         <MapPin className="h-4 w-4 shrink-0 text-sky-300/85" aria-hidden="true" />
                         <span className="min-w-0 truncate text-sm font-medium">
-                          {city.name}
-                          {city.admin1 && city.admin1 !== city.name ? (
-                            <span className="font-normal text-white/60">, {city.admin1}</span>
+                          {displayName}
+                          {adminLabel ? (
+                            <span className="font-normal text-white/60">, {adminLabel}</span>
                           ) : null}
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-white/60">
-                        {isCurrent ? 'Current' : city.country}
+                        {isCurrent ? t.currentTag : countryLabel}
                       </span>
                     </button>
                   </li>
@@ -279,41 +292,79 @@ export function TopBar({
         )}
       </div>
 
-      {/* Zone 3: Smooth °C / °F Glass Toggle Pill */}
-      <div
-        role="group"
-        aria-label="Temperature unit"
-        className="liquid-glass-control relative order-2 flex h-11 shrink-0 items-center rounded-full p-1 sm:order-3"
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1 left-1 h-9 w-[46px] rounded-full bg-white/24 shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),0_2px_8px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out"
-          style={{
-            transform: unit === 'F' ? 'translate3d(46px, 0, 0)' : 'translate3d(0, 0, 0)',
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => onUnitChange('C')}
-          aria-pressed={unit === 'C'}
-          aria-label="Switch to Celsius"
-          className={`relative z-10 flex h-9 w-[46px] items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
-            unit === 'C' ? 'text-white' : 'text-white/65 hover:text-white/90'
-          }`}
+      {/* Zone 3: Language (TH/EN) + Temperature Unit (°C/°F) Glass Toggle Pills */}
+      <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3">
+        <div
+          role="group"
+          aria-label={t.langGroup}
+          className="liquid-glass-control relative flex h-11 shrink-0 items-center rounded-full p-1"
         >
-          °C
-        </button>
-        <button
-          type="button"
-          onClick={() => onUnitChange('F')}
-          aria-pressed={unit === 'F'}
-          aria-label="Switch to Fahrenheit"
-          className={`relative z-10 flex h-9 w-[46px] items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
-            unit === 'F' ? 'text-white' : 'text-white/65 hover:text-white/90'
-          }`}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 left-1 h-9 w-[42px] rounded-full bg-white/24 shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),0_2px_8px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out"
+            style={{
+              transform: language === 'en' ? 'translate3d(42px, 0, 0)' : 'translate3d(0, 0, 0)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => onLanguageChange('th')}
+            aria-pressed={language === 'th'}
+            aria-label="สลับเป็นภาษาไทย"
+            className={`relative z-10 flex h-9 w-[42px] items-center justify-center whitespace-nowrap rounded-full text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
+              language === 'th' ? 'text-white' : 'text-white/65 hover:text-white/90'
+            }`}
+          >
+            TH
+          </button>
+          <button
+            type="button"
+            onClick={() => onLanguageChange('en')}
+            aria-pressed={language === 'en'}
+            aria-label="Switch to English"
+            className={`relative z-10 flex h-9 w-[42px] items-center justify-center whitespace-nowrap rounded-full text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
+              language === 'en' ? 'text-white' : 'text-white/65 hover:text-white/90'
+            }`}
+          >
+            EN
+          </button>
+        </div>
+
+        <div
+          role="group"
+          aria-label={t.tempUnitGroup}
+          className="liquid-glass-control relative flex h-11 shrink-0 items-center rounded-full p-1"
         >
-          °F
-        </button>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 left-1 h-9 w-[42px] rounded-full bg-white/24 shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),0_2px_8px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out"
+            style={{
+              transform: unit === 'F' ? 'translate3d(42px, 0, 0)' : 'translate3d(0, 0, 0)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => onUnitChange('C')}
+            aria-pressed={unit === 'C'}
+            aria-label="Switch to Celsius"
+            className={`relative z-10 flex h-9 w-[42px] items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
+              unit === 'C' ? 'text-white' : 'text-white/65 hover:text-white/90'
+            }`}
+          >
+            °C
+          </button>
+          <button
+            type="button"
+            onClick={() => onUnitChange('F')}
+            aria-pressed={unit === 'F'}
+            aria-label="Switch to Fahrenheit"
+            className={`relative z-10 flex h-9 w-[42px] items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white/80 ${
+              unit === 'F' ? 'text-white' : 'text-white/65 hover:text-white/90'
+            }`}
+          >
+            °F
+          </button>
+        </div>
       </div>
     </header>
   );

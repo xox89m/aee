@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { AppLanguage } from '../types/weather';
 import { getWeatherMeta } from '../utils/weather';
 
 interface WeatherIconProps {
@@ -7,6 +8,7 @@ interface WeatherIconProps {
   size?: number;
   animated?: boolean;
   className?: string;
+  language?: AppLanguage;
 }
 
 export function WeatherIcon({
@@ -15,9 +17,10 @@ export function WeatherIcon({
   size = 48,
   animated = true,
   className = '',
+  language = 'th',
 }: WeatherIconProps) {
   const uid = useId().replace(/:/g, '');
-  const { kind, label } = getWeatherMeta(weatherCode);
+  const { kind, label } = getWeatherMeta(weatherCode, language);
 
   const sunGrad = `sun-${uid}`;
   const moonGrad = `moon-${uid}`;

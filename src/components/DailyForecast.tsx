@@ -1,11 +1,12 @@
 import { Calendar, Droplets } from 'lucide-react';
-import type { DailyForecastItem, TemperatureUnit } from '../types/weather';
+import type { AppLanguage, DailyForecastItem, TemperatureUnit } from '../types/weather';
 import {
   computeRangeBarGeometry,
   formatTemp,
   formatWeekdayShort,
   getWeatherMeta,
 } from '../utils/weather';
+import { getUiStrings } from '../utils/i18n';
 import { LiquidGlassCard } from './LiquidGlassCard';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -13,9 +14,11 @@ interface DailyForecastProps {
   daily: DailyForecastItem[];
   currentTempC: number;
   unit: TemperatureUnit;
+  language: AppLanguage;
 }
 
-export function DailyForecast({ daily, currentTempC, unit }: DailyForecastProps) {
+export function DailyForecast({ daily, currentTempC, unit, language }: DailyForecastProps) {
+  const t = getUiStrings(language);
   const weekMin = Math.min(...daily.map((d) => d.tempMinC));
   const weekMax = Math.max(...daily.map((d) => d.tempMaxC));
   const weekSpan = Math.max(0.1, weekMax - weekMin);
@@ -26,7 +29,7 @@ export function DailyForecast({ daily, currentTempC, unit }: DailyForecastProps)
 
   return (
     <LiquidGlassCard
-      ariaLabel="7-day weather forecast"
+      ariaLabel={t.dailyTitle}
       testId="daily-forecast-card"
       className="flex h-full flex-col p-5 sm:p-6"
     >
@@ -34,7 +37,7 @@ export function DailyForecast({ daily, currentTempC, unit }: DailyForecastProps)
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 text-white/70" aria-hidden="true" />
           <h2 className="text-sm font-semibold tracking-wide text-white/90">
-            7-Day Forecast
+            {t.dailyTitle}
           </h2>
         </div>
         <span className="text-xs text-white/55 tabular-nums">
@@ -45,8 +48,8 @@ export function DailyForecast({ daily, currentTempC, unit }: DailyForecastProps)
       <div className="flex flex-1 flex-col justify-between divide-y divide-white/10">
         {daily.map((day, idx) => {
           const bar = computeRangeBarGeometry(day.tempMinC, day.tempMaxC, weekMin, weekMax);
-          const weekday = formatWeekdayShort(day.dateIso, idx);
-          const meta = getWeatherMeta(day.weatherCode);
+          const weekday = formatWeekdayShort(day.dateIso, idx, language);
+          const meta = getWeatherMeta(day.weatherCode, language);
 
           return (
             <div
@@ -63,7 +66,13 @@ export function DailyForecast({ daily, currentTempC, unit }: DailyForecastProps)
               </span>
 
               <div className="flex items-center justify-center" title={meta.label}>
-                <WeatherIcon weatherCode={day.weatherCode} isDay size={30} animated={false} />
+                <WeatherIcon
+                  weatherCode={day.weatherCode}
+                  isDay
+                  size={30}
+                  animated={false}
+                  language={language}
+                />
               </div>
 
               <span className="flex items-center justify-end gap-0.5 text-xs font-medium text-sky-300 tabular-nums">

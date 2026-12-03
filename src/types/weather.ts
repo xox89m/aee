@@ -1,4 +1,5 @@
 export type TemperatureUnit = 'C' | 'F';
+export type AppLanguage = 'th' | 'en';
 
 export type WeatherConditionKind =
   | 'clear'
@@ -23,8 +24,11 @@ export type AmbientThemeKey =
 export interface CityLocation {
   id: string;
   name: string;
+  nameTh?: string;
   admin1?: string;
+  admin1Th?: string;
   country: string;
+  countryTh?: string;
   countryCode?: string;
   latitude: number;
   longitude: number;
@@ -92,6 +96,7 @@ export interface WeatherBundle {
 
 export interface UserPreferences {
   unit: TemperatureUnit;
+  language: AppLanguage;
   lastLocation: CityLocation;
   savedLocations: CityLocation[];
 }

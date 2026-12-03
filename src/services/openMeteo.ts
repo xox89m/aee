@@ -1,10 +1,13 @@
 import type {
   AirQualityData,
+  AppLanguage,
   CityLocation,
   DailyForecastItem,
   HourlyForecastItem,
   WeatherBundle,
 } from '../types/weather';
+import { containsThai } from '../utils/i18n';
+import { matchLocalDirectoryCities } from '../utils/weather';
 
 const FORECAST_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const AIR_QUALITY_ENDPOINT = 'https://air-quality-api.open-meteo.com/v1/air-quality';
@@ -95,46 +98,81 @@ async function fetchJsonWithTimeout<T>(
 
 export async function searchCities(
   query: string,
+  language: AppLanguage = 'th',
   signal?: AbortSignal,
 ): Promise<CityLocation[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
+  const localMatches = matchLocalDirectoryCities(trimmed);
+  const queryLang: AppLanguage = containsThai(trimmed) || language === 'th' ? 'th' : 'en';
+
   const params = new URLSearchParams({
     name: trimmed,
-    count: '7',
-    language: 'en',
+    count: '8',
+    language: queryLang,
     format: 'json',
   });
 
-  const data = await fetchJsonWithTimeout<{ results?: OpenMeteoGeocodeResult[] }>(
-    `${GEOCODING_ENDPOINT}?${params.toString()}`,
-    7000,
-    signal,
-  );
+  let remoteMatches: CityLocation[] = [];
+  try {
+    const data = await fetchJsonWithTimeout<{ results?: OpenMeteoGeocodeResult[] }>(
+      `${GEOCODING_ENDPOINT}?${params.toString()}`,
+      7000,
+      signal,
+    );
 
-  if (!Array.isArray(data.results)) return [];
+    if (Array.isArray(data.results)) {
+      remoteMatches = data.results.map((item) => {
+        const isThaiResult = queryLang === 'th';
+        return {
+          id: `${item.id}-${item.latitude.toFixed(2)}-${item.longitude.toFixed(2)}`,
+          name: item.name,
+          nameTh: isThaiResult ? item.name : undefined,
+          admin1: item.admin1,
+          admin1Th: isThaiResult ? item.admin1 : undefined,
+          country: item.country || item.country_code || '',
+          countryTh: isThaiResult ? item.country || item.country_code || '' : undefined,
+          countryCode: item.country_code,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          timezone: item.timezone,
+        };
+      });
+    }
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    if (localMatches.length > 0) return localMatches;
+    throw err;
+  }
 
-  return data.results.map((item) => ({
-    id: `${item.id}-${item.latitude.toFixed(2)}-${item.longitude.toFixed(2)}`,
-    name: item.name,
-    admin1: item.admin1,
-    country: item.country || item.country_code || '',
-    countryCode: item.country_code,
-    latitude: item.latitude,
-    longitude: item.longitude,
-    timezone: item.timezone,
-  }));
+  // Merge curated bilingual matches first, then unique Open-Meteo remote matches
+  const merged: CityLocation[] = [...localMatches];
+  for (const remote of remoteMatches) {
+    const isDuplicate = merged.some(
+      (existing) =>
+        Math.abs(existing.latitude - remote.latitude) < 0.12 &&
+        Math.abs(existing.longitude - remote.longitude) < 0.12,
+    );
+    if (!isDuplicate) {
+      merged.push(remote);
+    }
+  }
+
+  return merged.slice(0, 8);
 }
 
 export async function reverseLookupCity(
   latitude: number,
   longitude: number,
+  language: AppLanguage = 'th',
 ): Promise<CityLocation> {
   const fallbackCity: CityLocation = {
     id: `geo-${latitude.toFixed(2)}-${longitude.toFixed(2)}`,
     name: 'Current Location',
+    nameTh: 'ตำแหน่งปัจจุบัน',
     country: `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`,
+    countryTh: `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`,
     latitude,
     longitude,
   };
@@ -142,7 +180,7 @@ export async function reverseLookupCity(
   try {
     const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
       latitude,
-    )}&longitude=${encodeURIComponent(longitude)}&localityLanguage=en`;
+    )}&longitude=${encodeURIComponent(longitude)}&localityLanguage=${language}`;
     const data = await fetchJsonWithTimeout<{
       city?: string;
       locality?: string;
@@ -154,14 +192,19 @@ export async function reverseLookupCity(
     const resolvedName = data.city || data.locality || data.principalSubdivision;
     if (!resolvedName) return fallbackCity;
 
+    const admin =
+      data.principalSubdivision && data.principalSubdivision !== resolvedName
+        ? data.principalSubdivision
+        : undefined;
+
     return {
       id: `geo-${latitude.toFixed(2)}-${longitude.toFixed(2)}`,
       name: resolvedName,
-      admin1:
-        data.principalSubdivision && data.principalSubdivision !== resolvedName
-          ? data.principalSubdivision
-          : undefined,
+      nameTh: language === 'th' ? resolvedName : undefined,
+      admin1: admin,
+      admin1Th: language === 'th' ? admin : undefined,
       country: data.countryName || '',
+      countryTh: language === 'th' ? data.countryName || '' : undefined,
       countryCode: data.countryCode,
       latitude,
       longitude,

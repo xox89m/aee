@@ -6,7 +6,7 @@ import {
   Wind,
   Activity,
 } from 'lucide-react';
-import type { TemperatureUnit, WeatherBundle } from '../types/weather';
+import type { AppLanguage, TemperatureUnit, WeatherBundle } from '../types/weather';
 import {
   calculateDewPointC,
   formatTemp,
@@ -18,29 +18,36 @@ import {
   getHumidityComfort,
   getUvCategory,
 } from '../utils/weather';
+import { getUiStrings } from '../utils/i18n';
 import { LiquidGlassCard } from './LiquidGlassCard';
 
 interface AtmosphericWidgetsProps {
   weather: WeatherBundle;
   unit: TemperatureUnit;
+  language: AppLanguage;
 }
 
-export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
+export function AtmosphericWidgets({ weather, unit, language }: AtmosphericWidgetsProps) {
   const { current, airQuality, daily } = weather;
+  const t = getUiStrings(language);
 
   // 1. UV Index
   const uvValue = Number(current.uvIndex.toFixed(1));
   const uvMaxToday = daily[0]?.uvIndexMax ?? uvValue;
-  const uvInfo = getUvCategory(uvValue);
+  const uvInfo = getUvCategory(uvValue, language);
 
   // 2. Wind & Compass
-  const wind = formatWindSpeed(current.windSpeedKmh, unit);
-  const gusts = formatWindSpeed(current.windGustsKmh, unit);
-  const cardinal = getCompassDirection(current.windDirectionDeg);
+  const wind = formatWindSpeed(current.windSpeedKmh, unit, language);
+  const gusts = formatWindSpeed(current.windGustsKmh, unit, language);
+  const cardinal = getCompassDirection(current.windDirectionDeg, language);
+  const compassLabels =
+    language === 'th'
+      ? { n: 'น', e: 'ตอ', s: 'ต', w: 'ตต' }
+      : { n: 'N', e: 'E', s: 'S', w: 'W' };
 
   // 3. Humidity & Dew Point
   const dewPointC = calculateDewPointC(current.temperatureC, current.humidity);
-  const comfort = getHumidityComfort(current.humidity);
+  const comfort = getHumidityComfort(current.humidity, language);
 
   // 4. Feels Like
   const feelsDeltaText = getFeelsLikeDeltaText(
@@ -49,6 +56,7 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
     current.humidity,
     current.windSpeedKmh,
     unit,
+    language,
   );
   const thermalDeltaPct = Math.max(
     8,
@@ -56,11 +64,11 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
   );
 
   // 5. Visibility
-  const visibility = formatVisibility(current.visibilityMeters, unit);
+  const visibility = formatVisibility(current.visibilityMeters, unit, language);
   const visPct = Math.max(8, Math.min(100, (current.visibilityMeters / 20000) * 100));
 
   // 6. Air Quality (AQI)
-  const aqiInfo = getAqiCategory(airQuality.usAqi);
+  const aqiInfo = getAqiCategory(airQuality.usAqi, language);
 
   return (
     <div
@@ -68,15 +76,15 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
       className="grid h-full grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
     >
       {/* 1. UV Index */}
-      <LiquidGlassCard ariaLabel="UV Index" testId="widget-uv" className="p-5">
+      <LiquidGlassCard ariaLabel={t.uvTitle} testId="widget-uv" className="p-5">
         <div className="flex h-full flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              UV Index
+              {t.uvTitle}
             </span>
             <span className="text-xs text-white/55 tabular-nums">
-              Peak {Math.round(uvMaxToday)}
+              {t.peakPrefix} {Math.round(uvMaxToday)}
             </span>
           </div>
 
@@ -109,40 +117,46 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
       </LiquidGlassCard>
 
       {/* 2. Wind Speed & Compass */}
-      <LiquidGlassCard ariaLabel="Wind Speed and Direction" testId="widget-wind" className="p-5">
+      <LiquidGlassCard ariaLabel={t.windTitle} testId="widget-wind" className="p-5">
         <div className="flex h-full flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Wind className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-              Wind
+              {t.windTitle}
             </span>
-            <span className="text-xs font-medium text-white/75 tabular-nums">
+            <span className="truncate text-xs font-medium text-white/75 tabular-nums">
               {cardinal} {Math.round(current.windDirectionDeg)}°
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <div className="flex items-baseline gap-1.5">
                 <span className="tabular-nums text-3xl font-semibold text-white">
                   {wind.value}
                 </span>
-                <span className="text-sm font-medium text-white/70">{wind.unitLabel}</span>
+                <span className="whitespace-nowrap text-xs font-medium text-white/70 sm:text-sm">
+                  {wind.unitLabel}
+                </span>
               </div>
               <p className="mt-1.5 whitespace-nowrap text-xs text-white/65 tabular-nums">
-                Gusts {gusts.value} {gusts.unitLabel}
+                {t.gustsLabel(gusts.value, gusts.unitLabel)}
               </p>
             </div>
 
             {/* Precision SVG Glass Compass Rose */}
-            <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center">
+            <div className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center">
               <svg
-                width="76"
-                height="76"
+                width="74"
+                height="74"
                 viewBox="0 0 80 80"
                 fill="none"
                 role="img"
-                aria-label={`Wind blowing from ${cardinal} at ${Math.round(current.windDirectionDeg)} degrees`}
+                aria-label={
+                  language === 'th'
+                    ? `ทิศทางลม ${cardinal} ${Math.round(current.windDirectionDeg)} องศา`
+                    : `Wind blowing from ${cardinal} at ${Math.round(current.windDirectionDeg)} degrees`
+                }
               >
                 <circle
                   cx="40"
@@ -161,16 +175,16 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
                   strokeWidth="1"
                 />
                 <text x="40" y="13" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="8" fontWeight="600">
-                  N
+                  {compassLabels.n}
                 </text>
-                <text x="69" y="43" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="8" fontWeight="500">
-                  E
+                <text x="68" y="43" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="7.5" fontWeight="500">
+                  {compassLabels.e}
                 </text>
                 <text x="40" y="73" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="8" fontWeight="500">
-                  S
+                  {compassLabels.s}
                 </text>
-                <text x="11" y="43" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="8" fontWeight="500">
-                  W
+                <text x="12" y="43" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="7.5" fontWeight="500">
+                  {compassLabels.w}
                 </text>
                 <g
                   style={{
@@ -196,20 +210,20 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
           </div>
 
           <p className="text-xs text-white/65 tabular-nums">
-            Pressure {Math.round(current.pressureHpa)} hPa
+            {t.pressureLabel(Math.round(current.pressureHpa))}
           </p>
         </div>
       </LiquidGlassCard>
 
       {/* 3. Humidity */}
-      <LiquidGlassCard ariaLabel="Humidity" testId="widget-humidity" className="p-5">
+      <LiquidGlassCard ariaLabel={t.humidityTitle} testId="widget-humidity" className="p-5">
         <div className="flex h-full flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Droplets className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-              Humidity
+              {t.humidityTitle}
             </span>
-            <span className="text-xs text-white/60">{comfort}</span>
+            <span className="truncate text-xs text-white/60">{comfort}</span>
           </div>
 
           <div>
@@ -232,21 +246,21 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
           </div>
 
           <p className="text-xs leading-relaxed text-white/70 tabular-nums">
-            Dew point is {formatTemp(dewPointC, unit)} right now
+            {t.dewPointLabel(formatTemp(dewPointC, unit))}
           </p>
         </div>
       </LiquidGlassCard>
 
       {/* 4. Feels Like */}
-      <LiquidGlassCard ariaLabel="Feels Like Temperature" testId="widget-feels-like" className="p-5">
+      <LiquidGlassCard ariaLabel={t.feelsLikeTitle} testId="widget-feels-like" className="p-5">
         <div className="flex h-full flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Thermometer className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" />
-              Feels Like
+              {t.feelsLikeTitle}
             </span>
-            <span className="text-xs text-white/60 tabular-nums">
-              Actual {formatTemp(current.temperatureC, unit)}
+            <span className="whitespace-nowrap text-xs text-white/60 tabular-nums">
+              {t.actualPrefix} {formatTemp(current.temperatureC, unit)}
             </span>
           </div>
 
@@ -275,15 +289,15 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
       </LiquidGlassCard>
 
       {/* 5. Visibility */}
-      <LiquidGlassCard ariaLabel="Visibility" testId="widget-visibility" className="p-5">
+      <LiquidGlassCard ariaLabel={t.visibilityTitle} testId="widget-visibility" className="p-5">
         <div className="flex h-full flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Eye className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-              Visibility
+              {t.visibilityTitle}
             </span>
-            <span className="text-xs text-white/60 tabular-nums">
-              Cloud {Math.round(current.cloudCover)}%
+            <span className="whitespace-nowrap text-xs text-white/60 tabular-nums">
+              {t.cloudPrefix} {Math.round(current.cloudCover)}%
             </span>
           </div>
 
@@ -312,14 +326,14 @@ export function AtmosphericWidgets({ weather, unit }: AtmosphericWidgetsProps) {
       </LiquidGlassCard>
 
       {/* 6. Air Quality (AQI) */}
-      <LiquidGlassCard ariaLabel="Air Quality Index" testId="widget-aqi" className="p-5">
+      <LiquidGlassCard ariaLabel={t.aqiTitle} testId="widget-aqi" className="p-5">
         <div className="flex h-full flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white/70">
               <Activity className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              Air Quality
+              {t.aqiTitle}
             </span>
-            <span className={`text-xs font-semibold ${aqiInfo.toneClass}`}>
+            <span className={`truncate text-xs font-semibold ${aqiInfo.toneClass}`}>
               {aqiInfo.label}
             </span>
           </div>

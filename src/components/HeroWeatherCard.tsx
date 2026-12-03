@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, BookmarkCheck, RefreshCw, Sunrise, Sunset } from 'lucide-react';
-import type { TemperatureUnit, WeatherBundle } from '../types/weather';
+import type { AppLanguage, TemperatureUnit, WeatherBundle } from '../types/weather';
 import {
   formatIsoClockShort,
   formatLocalClock,
   formatTemp,
   getWeatherMeta,
 } from '../utils/weather';
+import {
+  getCityDisplayName,
+  getCityRegionSubtitle,
+  getUiStrings,
+} from '../utils/i18n';
 import { LiquidGlassCard } from './LiquidGlassCard';
 import { WeatherIcon } from './WeatherIcon';
 
 interface HeroWeatherCardProps {
   weather: WeatherBundle;
   unit: TemperatureUnit;
+  language: AppLanguage;
   isSaved: boolean;
   onToggleSave: () => void;
   onRefresh: () => void;
@@ -22,28 +28,29 @@ interface HeroWeatherCardProps {
 export function HeroWeatherCard({
   weather,
   unit,
+  language,
   isSaved,
   onToggleSave,
   onRefresh,
   isRefreshing,
 }: HeroWeatherCardProps) {
   const [now, setNow] = useState(() => new Date());
+  const t = getUiStrings(language);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const clock = formatLocalClock(now, weather.timezone);
-  const meta = getWeatherMeta(weather.current.weatherCode);
+  const clock = formatLocalClock(now, weather.timezone, language);
+  const meta = getWeatherMeta(weather.current.weatherCode, language);
   const today = weather.daily[0];
-  const regionSub = [weather.location.admin1, weather.location.country]
-    .filter((part, idx, arr) => Boolean(part) && part !== weather.location.name && arr.indexOf(part) === idx)
-    .join(', ');
+  const cityTitle = getCityDisplayName(weather.location, language);
+  const regionSub = getCityRegionSubtitle(weather.location, language);
 
   return (
     <LiquidGlassCard
-      ariaLabel="Current weather summary"
+      ariaLabel={language === 'th' ? 'สรุปสภาพอากาศปัจจุบัน' : 'Current weather summary'}
       testId="hero-weather-card"
       className="p-6 sm:p-8 lg:p-9"
     >
@@ -52,8 +59,8 @@ export function HeroWeatherCard({
         <div className="min-w-0 flex-1 space-y-5">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="min-w-0 truncate text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
-                {weather.location.name}
+              <h1 className="min-w-0 truncate text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                {cityTitle}
               </h1>
 
               {/* Subtle glass utility controls */}
@@ -62,18 +69,26 @@ export function HeroWeatherCard({
                   type="button"
                   onClick={onToggleSave}
                   aria-pressed={isSaved}
-                  aria-label={isSaved ? `Remove ${weather.location.name} from saved cities` : `Save ${weather.location.name}`}
+                  aria-label={
+                    isSaved
+                      ? language === 'th'
+                        ? `ลบ ${cityTitle} ออกจากรายการที่บันทึก`
+                        : `Remove ${cityTitle} from saved cities`
+                      : language === 'th'
+                        ? `บันทึกเมือง ${cityTitle}`
+                        : `Save ${cityTitle}`
+                  }
                   className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-3 text-xs font-medium text-white/90 transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white/80 sm:px-3.5"
                 >
                   {isSaved ? (
                     <>
                       <BookmarkCheck className="h-4 w-4 text-sky-300" aria-hidden="true" />
-                      <span>Saved</span>
+                      <span>{t.saved}</span>
                     </>
                   ) : (
                     <>
                       <Bookmark className="h-4 w-4" aria-hidden="true" />
-                      <span>Save city</span>
+                      <span>{t.saveCity}</span>
                     </>
                   )}
                 </button>
@@ -82,8 +97,8 @@ export function HeroWeatherCard({
                   type="button"
                   onClick={onRefresh}
                   disabled={isRefreshing}
-                  aria-label="Refresh weather data"
-                  title="Refresh weather data"
+                  aria-label={t.refreshWeather}
+                  title={t.refreshWeather}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-white/80"
                 >
                   <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -113,9 +128,13 @@ export function HeroWeatherCard({
 
             {today && (
               <div className="flex items-center gap-3 text-sm font-medium text-white/85 tabular-nums">
-                <span>H: {formatTemp(today.tempMaxC, unit)}</span>
+                <span>
+                  {t.highShort}: {formatTemp(today.tempMaxC, unit)}
+                </span>
                 <span className="text-white/40" aria-hidden="true">·</span>
-                <span>L: {formatTemp(today.tempMinC, unit)}</span>
+                <span>
+                  {t.lowShort}: {formatTemp(today.tempMinC, unit)}
+                </span>
               </div>
             )}
 
@@ -123,11 +142,11 @@ export function HeroWeatherCard({
               <div className="flex items-center gap-4 text-xs text-white/70 tabular-nums sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
                   <Sunrise className="h-4 w-4 text-amber-300/90" aria-hidden="true" />
-                  <span>{formatIsoClockShort(today.sunriseIso)}</span>
+                  <span>{formatIsoClockShort(today.sunriseIso, language)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Sunset className="h-4 w-4 text-orange-300/90" aria-hidden="true" />
-                  <span>{formatIsoClockShort(today.sunsetIso)}</span>
+                  <span>{formatIsoClockShort(today.sunsetIso, language)}</span>
                 </span>
               </div>
             )}
@@ -144,7 +163,7 @@ export function HeroWeatherCard({
               {formatTemp(weather.current.temperatureC, unit)}
             </span>
             <span className="mt-2 text-sm text-white/75 tabular-nums">
-              Feels like {formatTemp(weather.current.feelsLikeC, unit)}
+              {t.feelsLikePrefix} {formatTemp(weather.current.feelsLikeC, unit)}
             </span>
           </div>
 
@@ -154,6 +173,7 @@ export function HeroWeatherCard({
               isDay={weather.current.isDay}
               size={104}
               animated
+              language={language}
             />
           </div>
         </div>
